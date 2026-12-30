@@ -1,0 +1,600 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "Admin Record",
+      "description": "Trusted administrator access marker managed outside client self-assignment.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "ShopSettings": {
+      "title": "Shop Settings",
+      "description": "Shop identity, contact info, currency, and invoice customization settings.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "shopName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "tagline": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "contactNumber": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "gstNumber": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "logoUrl": {
+          "type": "string",
+          "maxLength": 120000
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["INR"]
+        },
+        "currencySymbol": {
+          "type": "string",
+          "maxLength": 8
+        },
+        "invoiceTerms": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "invoiceFooter": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "warrantyDays": {
+          "type": "number"
+        },
+        "nextJobSeq": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "shopName",
+        "address",
+        "contactNumber",
+        "currency",
+        "currencySymbol",
+        "warrantyDays",
+        "nextJobSeq",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Shop customer contact record linked to repair history.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "mobile": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 20,
+          "pattern": "^[0-9+\\-\\s()]{6,20}$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "mobile", "createdAt", "updatedAt"]
+    },
+    "RepairJob": {
+      "title": "Repair Job",
+      "description": "Mobile repair job card with cost, payment balances, and timestamped status history.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "jobCardNumber": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "customerMobile": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 20
+        },
+        "brand": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "imei": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "color": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "problemDescription": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "accessoriesReceived": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "repairCost": {
+          "type": "number"
+        },
+        "advancePayment": {
+          "type": "number"
+        },
+        "paidAmount": {
+          "type": "number"
+        },
+        "remainingBalance": {
+          "type": "number"
+        },
+        "repairDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "expectedDeliveryDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "technicianName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Received",
+            "Diagnosis",
+            "Repair Started",
+            "Waiting for Parts",
+            "Repair Completed",
+            "Ready for Delivery",
+            "Delivered",
+            "Cancelled"
+          ]
+        },
+        "statusHistory": {
+          "type": "array",
+          "description": "Bounded array (max 25) of status transitions with date and note."
+        },
+        "partsUsed": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "warrantyNote": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "jobCardNumber",
+        "customerId",
+        "customerName",
+        "customerMobile",
+        "brand",
+        "model",
+        "problemDescription",
+        "repairCost",
+        "advancePayment",
+        "paidAmount",
+        "remainingBalance",
+        "repairDate",
+        "status",
+        "statusHistory",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PaymentRecord": {
+      "title": "Payment Record",
+      "description": "Individual payment transaction linked to a repair job card.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "repairId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "jobCardNumber": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "customerName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "amount": {
+          "type": "number"
+        },
+        "method": {
+          "type": "string",
+          "enum": ["Cash", "UPI", "Card", "Bank Transfer"]
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "paymentDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "repairId",
+        "jobCardNumber",
+        "customerName",
+        "amount",
+        "method",
+        "paymentDate",
+        "createdAt"
+      ]
+    },
+    "InventoryPart": {
+      "title": "Inventory Part",
+      "description": "Mobile spare part tracked in stock with purchase and selling prices.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "sku": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "compatibleModels": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "quantity": {
+          "type": "number"
+        },
+        "minStockLevel": {
+          "type": "number"
+        },
+        "purchasePrice": {
+          "type": "number"
+        },
+        "sellingPrice": {
+          "type": "number"
+        },
+        "supplier": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "category",
+        "quantity",
+        "minStockLevel",
+        "purchasePrice",
+        "sellingPrice",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StockLog": {
+      "title": "Stock Log",
+      "description": "Immutable stock movement audit entry for an inventory part.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "partId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "partName": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "type": {
+          "type": "string",
+          "enum": ["in", "out", "adjustment"]
+        },
+        "quantityChange": {
+          "type": "number"
+        },
+        "previousQty": {
+          "type": "number"
+        },
+        "newQty": {
+          "type": "number"
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "logDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "partId",
+        "partName",
+        "type",
+        "quantityChange",
+        "previousQty",
+        "newQty",
+        "logDate",
+        "createdAt"
+      ]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Shop operating expense entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "amount": {
+          "type": "number"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["Cash", "UPI", "Card", "Bank Transfer"]
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "expenseDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "category",
+        "amount",
+        "paymentMethod",
+        "expenseDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BackupLog": {
+      "title": "Backup Log",
+      "description": "Audit record for manual and automatic data backups.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "repairCount": {
+          "type": "number"
+        },
+        "customerCount": {
+          "type": "number"
+        },
+        "partCount": {
+          "type": "number"
+        },
+        "expenseCount": {
+          "type": "number"
+        },
+        "paymentCount": {
+          "type": "number"
+        },
+        "backupDate": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "label",
+        "repairCount",
+        "customerCount",
+        "partCount",
+        "expenseCount",
+        "paymentCount",
+        "backupDate",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "AdminRecord" },
+      "description": "Trusted administrator directory (read-only from client)."
+    },
+    "/settings/{userId}": {
+      "schema": { "$ref": "ShopSettings" },
+      "description": "Per-owner shop configuration and invoice settings."
+    },
+    "/customers/{customerId}": {
+      "schema": { "$ref": "Customer" },
+      "description": "Customer directory scoped strictly to ownerId."
+    },
+    "/repairs/{repairId}": {
+      "schema": { "$ref": "RepairJob" },
+      "description": "Mobile repair job cards scoped strictly to ownerId."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "PaymentRecord" },
+      "description": "Income payment ledger linked to repairs and scoped to ownerId."
+    },
+    "/inventory/{partId}": {
+      "schema": { "$ref": "InventoryPart" },
+      "description": "Mobile spare parts inventory scoped to ownerId."
+    },
+    "/stockLogs/{logId}": {
+      "schema": { "$ref": "StockLog" },
+      "description": "Immutable spare parts stock history scoped to ownerId."
+    },
+    "/expenses/{expenseId}": {
+      "schema": { "$ref": "Expense" },
+      "description": "Shop operating expenses scoped to ownerId."
+    },
+    "/backups/{backupId}": {
+      "schema": { "$ref": "BackupLog" },
+      "description": "Backup audit metadata scoped to ownerId."
+    }
+  }
+}

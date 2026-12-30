@@ -1,0 +1,6 @@
+{
+  "name": "Hira Repairing Shop",
+  "description": "Mobile repair shop management system for Hira Mobile And Gift Corners — track job cards, repairs, customers, spare parts inventory, PDF/WhatsApp invoices, income, expenses, and backups.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,476 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Global Hardened Primitives
+    // ------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'jayedmirdha@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(ownerId) {
+      return isVerified() && request.auth.uid == ownerId;
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidRepairStatus(s) {
+      return s is string && s in [
+        'Received',
+        'Diagnosis',
+        'Repair Started',
+        'Waiting for Parts',
+        'Repair Completed',
+        'Ready for Delivery',
+        'Delivered',
+        'Cancelled'
+      ];
+    }
+
+    function isValidPaymentMethod(m) {
+      return m is string && m in ['Cash', 'UPI', 'Card', 'Bank Transfer'];
+    }
+
+    // ------------------------------------------------------------------
+    // Entity Validation Blueprints (NO existing()/diff() inside helpers)
+    // ------------------------------------------------------------------
+    function isValidSettings(data) {
+      return data.keys().hasAll([
+          'ownerId', 'shopName', 'address', 'contactNumber',
+          'currency', 'currencySymbol', 'warrantyDays', 'nextJobSeq',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'shopName', 'tagline', 'address', 'contactNumber',
+          'email', 'gstNumber', 'logoUrl', 'currency', 'currencySymbol',
+          'invoiceTerms', 'invoiceFooter', 'warrantyDays', 'nextJobSeq',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.shopName is string && data.shopName.size() >= 1 && data.shopName.size() <= 120
+        && isOptString(data, 'tagline', 160)
+        && data.address is string && data.address.size() <= 300
+        && data.contactNumber is string && data.contactNumber.size() <= 30
+        && isOptString(data, 'email', 160)
+        && isOptString(data, 'gstNumber', 40)
+        && isOptString(data, 'logoUrl', 120000)
+        && data.currency == 'INR'
+        && data.currencySymbol is string && data.currencySymbol.size() >= 1 && data.currencySymbol.size() <= 8
+        && isOptString(data, 'invoiceTerms', 800)
+        && isOptString(data, 'invoiceFooter', 240)
+        && data.warrantyDays is number && data.warrantyDays >= 0 && data.warrantyDays <= 3650
+        && data.nextJobSeq is number && data.nextJobSeq >= 1 && data.nextJobSeq <= 9999999
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomer(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'mobile', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'mobile', 'email', 'address', 'notes', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.mobile is string && data.mobile.size() >= 6 && data.mobile.size() <= 20
+        && data.mobile.matches('^[0-9+\\-\\s()]{6,20}$')
+        && isOptString(data, 'email', 160)
+        && isOptString(data, 'address', 300)
+        && isOptString(data, 'notes', 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStatusHistoryList(hist) {
+      return hist is list
+        && hist.size() >= 1
+        && hist.size() <= 25
+        && hist[0] is map
+        && hist[0].keys().hasAll(['status', 'date', 'note', 'updatedBy'])
+        && isValidRepairStatus(hist[0].status)
+        && hist[0].date is string && hist[0].date.size() <= 40
+        && hist[0].note is string && hist[0].note.size() <= 300
+        && hist[0].updatedBy is string && hist[0].updatedBy.size() <= 120;
+    }
+
+    function isValidRepair(data) {
+      return data.keys().hasAll([
+          'ownerId', 'jobCardNumber', 'customerId', 'customerName', 'customerMobile',
+          'brand', 'model', 'problemDescription',
+          'repairCost', 'advancePayment', 'paidAmount', 'remainingBalance',
+          'repairDate', 'status', 'statusHistory', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'jobCardNumber', 'customerId', 'customerName', 'customerMobile',
+          'brand', 'model', 'imei', 'color', 'problemDescription', 'accessoriesReceived',
+          'repairCost', 'advancePayment', 'paidAmount', 'remainingBalance',
+          'repairDate', 'expectedDeliveryDate', 'technicianName',
+          'status', 'statusHistory', 'partsUsed', 'warrantyNote', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.jobCardNumber is string && data.jobCardNumber.size() >= 4 && data.jobCardNumber.size() <= 40
+        && data.jobCardNumber.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidId(data.customerId)
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
+        && data.customerMobile is string && data.customerMobile.size() >= 6 && data.customerMobile.size() <= 20
+        && data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 80
+        && data.model is string && data.model.size() >= 1 && data.model.size() <= 100
+        && isOptString(data, 'imei', 32)
+        && isOptString(data, 'color', 60)
+        && data.problemDescription is string && data.problemDescription.size() >= 1 && data.problemDescription.size() <= 1000
+        && isOptString(data, 'accessoriesReceived', 300)
+        && data.repairCost is number && data.repairCost >= 0 && data.repairCost <= 10000000
+        && data.advancePayment is number && data.advancePayment >= 0 && data.advancePayment <= 10000000
+        && data.paidAmount is number && data.paidAmount >= 0 && data.paidAmount <= 10000000
+        && data.remainingBalance is number && data.remainingBalance >= 0 && data.remainingBalance <= 10000000
+        && data.repairDate is string && data.repairDate.size() >= 8 && data.repairDate.size() <= 20
+        && isOptString(data, 'expectedDeliveryDate', 20)
+        && isOptString(data, 'technicianName', 100)
+        && isValidRepairStatus(data.status)
+        && isValidStatusHistoryList(data.statusHistory)
+        && isOptString(data, 'partsUsed', 400)
+        && isOptString(data, 'warrantyNote', 240)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll([
+          'ownerId', 'repairId', 'jobCardNumber', 'customerName',
+          'amount', 'method', 'paymentDate', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'repairId', 'jobCardNumber', 'customerName',
+          'amount', 'method', 'note', 'paymentDate', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.repairId)
+        && data.jobCardNumber is string && data.jobCardNumber.size() >= 1 && data.jobCardNumber.size() <= 40
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
+        && data.amount is number && data.amount > 0 && data.amount <= 10000000
+        && isValidPaymentMethod(data.method)
+        && isOptString(data, 'note', 240)
+        && data.paymentDate is string && data.paymentDate.size() >= 8 && data.paymentDate.size() <= 20
+        && data.createdAt is timestamp;
+    }
+
+    function isValidInventoryPart(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'category', 'quantity',
+          'minStockLevel', 'purchasePrice', 'sellingPrice', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'sku', 'category', 'compatibleModels',
+          'quantity', 'minStockLevel', 'purchasePrice', 'sellingPrice',
+          'supplier', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 140
+        && isOptString(data, 'sku', 60)
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && isOptString(data, 'compatibleModels', 240)
+        && data.quantity is number && data.quantity >= 0 && data.quantity <= 1000000
+        && data.minStockLevel is number && data.minStockLevel >= 0 && data.minStockLevel <= 100000
+        && data.purchasePrice is number && data.purchasePrice >= 0 && data.purchasePrice <= 10000000
+        && data.sellingPrice is number && data.sellingPrice >= 0 && data.sellingPrice <= 10000000
+        && isOptString(data, 'supplier', 120)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStockLog(data) {
+      return data.keys().hasAll([
+          'ownerId', 'partId', 'partName', 'type',
+          'quantityChange', 'previousQty', 'newQty', 'logDate', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'partId', 'partName', 'type',
+          'quantityChange', 'previousQty', 'newQty', 'reason', 'logDate', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.partId)
+        && data.partName is string && data.partName.size() >= 1 && data.partName.size() <= 140
+        && data.type is string && data.type in ['in', 'out', 'adjustment']
+        && data.quantityChange is number && data.quantityChange >= -1000000 && data.quantityChange <= 1000000
+        && data.previousQty is number && data.previousQty >= 0 && data.previousQty <= 1000000
+        && data.newQty is number && data.newQty >= 0 && data.newQty <= 1000000
+        && isOptString(data, 'reason', 240)
+        && data.logDate is string && data.logDate.size() >= 8 && data.logDate.size() <= 20
+        && data.createdAt is timestamp;
+    }
+
+    function isValidExpense(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'category', 'amount',
+          'paymentMethod', 'expenseDate', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'category', 'amount',
+          'paymentMethod', 'note', 'expenseDate', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && data.amount is number && data.amount > 0 && data.amount <= 10000000
+        && isValidPaymentMethod(data.paymentMethod)
+        && isOptString(data, 'note', 300)
+        && data.expenseDate is string && data.expenseDate.size() >= 8 && data.expenseDate.size() <= 20
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBackupLog(data) {
+      return data.keys().hasAll([
+          'ownerId', 'label', 'repairCount', 'customerCount',
+          'partCount', 'expenseCount', 'paymentCount', 'backupDate', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'label', 'repairCount', 'customerCount',
+          'partCount', 'expenseCount', 'paymentCount', 'backupDate', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 140
+        && data.repairCount is number && data.repairCount >= 0
+        && data.customerCount is number && data.customerCount >= 0
+        && data.partCount is number && data.partCount >= 0
+        && data.expenseCount is number && data.expenseCount >= 0
+        && data.paymentCount is number && data.paymentCount >= 0
+        && data.backupDate is string && data.backupDate.size() <= 30
+        && data.createdAt is timestamp;
+    }
+
+    // ------------------------------------------------------------------
+    // Collection Match Blocks
+    // ------------------------------------------------------------------
+
+    // Admins (read self only; never self-writable from client)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // Per-owner shop settings
+    match /settings/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidSettings(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidSettings(incoming())
+        && (isOwner(userId) || isAdmin())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'shopName', 'tagline', 'address', 'contactNumber', 'email',
+            'gstNumber', 'logoUrl', 'currency', 'currencySymbol',
+            'invoiceTerms', 'invoiceFooter', 'warrantyDays', 'nextJobSeq', 'updatedAt'
+          ])
+        );
+      allow delete: if false;
+    }
+
+    // Customers (PII strictly owner/admin scoped)
+    match /customers/{customerId} {
+      allow get: if isValidId(customerId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified()
+        && isValidId(customerId)
+        && isValidCustomer(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(customerId)
+        && isValidCustomer(incoming())
+        && (isOwner(existing().ownerId) || isAdmin())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'mobile', 'email', 'address', 'notes', 'updatedAt'
+        ]);
+      allow delete: if isValidId(customerId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // Repair job cards
+    match /repairs/{repairId} {
+      allow get: if isValidId(repairId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified()
+        && isValidId(repairId)
+        && isValidRepair(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/customers/$(incoming().customerId))
+        && get(/databases/$(database)/documents/customers/$(incoming().customerId)).data.ownerId == request.auth.uid;
+      allow update: if isVerified()
+        && isValidId(repairId)
+        && isValidRepair(incoming())
+        && (isOwner(existing().ownerId) || isAdmin())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().jobCardNumber == existing().jobCardNumber
+        && incoming().updatedAt == request.time
+        && (
+          // Terminal state guard: Delivered/Cancelled locked except payment settlement or admin override
+          isAdmin()
+          || (
+            existing().status in ['Delivered', 'Cancelled']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['paidAmount', 'remainingBalance', 'updatedAt'])
+          )
+          || (
+            !(existing().status in ['Delivered', 'Cancelled'])
+            && (
+              // Action: Status update
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'statusHistory', 'updatedAt'])
+              // Action: Payment settlement
+              || incoming().diff(existing()).affectedKeys().hasOnly(['paidAmount', 'remainingBalance', 'updatedAt'])
+              // Action: Full edit by owner
+              || incoming().diff(existing()).affectedKeys().hasOnly([
+                'customerId', 'customerName', 'customerMobile',
+                'brand', 'model', 'imei', 'color', 'problemDescription',
+                'accessoriesReceived', 'repairCost', 'advancePayment',
+                'paidAmount', 'remainingBalance', 'repairDate',
+                'expectedDeliveryDate', 'technicianName', 'status',
+                'statusHistory', 'partsUsed', 'warrantyNote', 'updatedAt'
+              ])
+            )
+          )
+        );
+      allow delete: if isValidId(repairId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // Payments ledger (append-only)
+    match /payments/{paymentId} {
+      allow get: if isValidId(paymentId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified()
+        && isValidId(paymentId)
+        && isValidPayment(incoming())
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/repairs/$(incoming().repairId))
+        && get(/databases/$(database)/documents/repairs/$(incoming().repairId)).data.ownerId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isValidId(paymentId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // Spare parts inventory
+    match /inventory/{partId} {
+      allow get: if isValidId(partId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified()
+        && isValidId(partId)
+        && isValidInventoryPart(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(partId)
+        && isValidInventoryPart(incoming())
+        && (isOwner(existing().ownerId) || isAdmin())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Stock quantity adjustment
+          incoming().diff(existing()).affectedKeys().hasOnly(['quantity', 'updatedAt'])
+          // Action: Full part details edit
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'sku', 'category', 'compatibleModels', 'quantity',
+            'minStockLevel', 'purchasePrice', 'sellingPrice', 'supplier', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(partId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // Stock history logs (append-only)
+    match /stockLogs/{logId} {
+      allow get: if isValidId(logId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified()
+        && isValidId(logId)
+        && isValidStockLog(incoming())
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/inventory/$(incoming().partId))
+        && get(/databases/$(database)/documents/inventory/$(incoming().partId)).data.ownerId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isValidId(logId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // Expenses
+    match /expenses/{expenseId} {
+      allow get: if isValidId(expenseId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified()
+        && isValidId(expenseId)
+        && isValidExpense(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(expenseId)
+        && isValidExpense(incoming())
+        && (isOwner(existing().ownerId) || isAdmin())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'amount', 'paymentMethod', 'note', 'expenseDate', 'updatedAt'
+        ]);
+      allow delete: if isValidId(expenseId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // Backup logs
+    match /backups/{backupId} {
+      allow get: if isValidId(backupId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified()
+        && isValidId(backupId)
+        && isValidBackupLog(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(backupId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+  }
+}
